@@ -1,2 +1,8 @@
-1. Get the application URL by running these commands:
+1. Get the application URL:
+{{- if .Values.mauticUrl }}
+  {{ .Values.mauticUrl }}
+{{- else if and .Values.httpRoute.enabled .Values.httpRoute.hostnames }}
+  https://{{ index .Values.httpRoute.hostnames 0 }}
+{{- else }}
   https://{{ .Values.ingress.hostname }}
+{{- end }}

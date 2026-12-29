@@ -4,6 +4,9 @@
 
 replicaCount: 1
 
+strategy: {}
+  # type: Recreate
+
 image:
   pullPolicy: IfNotPresent
   repository: mautic/mautic
@@ -12,6 +15,10 @@ image:
 imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
+
+# Explicit MAUTIC_URL override. Defaults to https://<httpRoute.hostnames[0]> when httpRoute.enabled,
+# otherwise https://<ingress.hostname>.
+mauticUrl: ""
 
 runCronJobs: "true"
 trustedProxies: '["0.0.0.0/0"]'
@@ -28,11 +35,37 @@ ingress:
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"
 
+httpRoute:
+  enabled: false
+  parentRefs: []
+    # - group: gateway.networking.k8s.io
+    #   kind: Gateway
+    #   name: sowl-gke-gateway
+    #   namespace: gateway-system
+    #   sectionName: https
+  hostnames: []
+    # - mautic.example.com
+  annotations: {}
+
+healthCheckPolicy:
+  enabled: false
+  requestPath: /robots.txt
+  checkIntervalSec: 15
+  timeoutSec: 5
+
+backendPolicy:
+  enabled: false
+  timeoutSec: 180
+  iap:
+    enabled: false
+
 database:
   host: "localhost"
   name: "mautic"
   user: "root"
-  # password: "secret"  
+  # password: "secret"
+  # existingSecret: ""
+  existingSecretPasswordKey: "dbPassword"
 
 ## Enable persistence using Persistent Volume Claims
 ## ref: http://kubernetes.io/docs/user-guide/persistent-volumes/
@@ -51,8 +84,19 @@ persistence:
   ## If you want to reuse an existing claim, you can pass the name of the PVC using
   ## the existingClaim variable
   # existingClaim: your-claim
+  annotations: {}
+    # helm.sh/resource-policy: keep
   accessMode: ReadWriteOnce
   size: 10Gi
+
+probes:
+  startupProbe: {}
+  livenessProbe:
+    tcpSocket:
+      port: http
+  readinessProbe:
+    tcpSocket:
+      port: http
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
@@ -89,13 +133,13 @@ volumeMounts:
     subPath: logs
   - mountPath: /var/www/html/var/spool
     name: mautic-data
-    subPath: spool      
+    subPath: spool
   - mountPath: /var/www/html/media
     name: mautic-data
     subPath: media
   - mountPath: /var/www/html/app/config
     name: mautic-data
     subPath: config
-  
+
 deploymentTemplate:
   annotations: {}

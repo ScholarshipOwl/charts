@@ -4,12 +4,16 @@ metadata:
   name: {{ include "mautic.fullname" . }}
   {{- with .Values.deploymentTemplate.annotations }}
   annotations:
-    {{ toYaml . | nindent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
   labels:
     {{- include "mautic.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  {{- with .Values.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "mautic.selectorLabels" . | nindent 6 }}
@@ -17,15 +21,15 @@ spec:
     metadata:
       {{- with .Values.deploymentTemplate.annotations }}
       annotations:
-        {{ toYaml . | nindent 8 }}
+        {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
         {{- include "mautic.selectorLabels" . | nindent 8 }}
     spec:
-    {{- with .Values.imagePullSecrets }}
+      {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
-    {{- end }}
+      {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -34,22 +38,33 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             - name: MAUTIC_URL
+              {{- if .Values.mauticUrl }}
+              value: {{ .Values.mauticUrl | quote }}
+              {{- else if and .Values.httpRoute.enabled .Values.httpRoute.hostnames }}
+              value: "https://{{ index .Values.httpRoute.hostnames 0 }}"
+              {{- else }}
               value: "https://{{ .Values.ingress.hostname }}"
+              {{- end }}
             - name: MAUTIC_DB_HOST
               value: {{ .Values.database.host | quote }}
-            - name: MAUTIC_DB_NAME 
+            - name: MAUTIC_DB_NAME
               value: {{ .Values.database.name | quote }}
-            - name: MAUTIC_DB_USER 
+            - name: MAUTIC_DB_USER
               value: {{ .Values.database.user | quote }}
             - name: MAUTIC_DB_PASSWORD
-              {{- if .Values.database.password }}
+              {{- if .Values.database.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret }}
+                  key: {{ .Values.database.existingSecretPasswordKey | default "dbPassword" }}
+              {{- else if .Values.database.password }}
               value: {{ .Values.database.password | quote }}
-              {{ else }}
+              {{- else }}
               valueFrom:
                 secretKeyRef:
                   name: {{ include "mautic.fullname" . }}
                   key: dbPassword
-              {{ end }}    
+              {{- end }}
             - name: MAUTIC_RUN_CRON_JOBS
               value: {{ .Values.runCronJobs | quote }}
             - name: MAUTIC_TRUSTED_PROXIES
@@ -62,18 +77,24 @@ spec:
             - name: http
               containerPort: 80
               protocol: TCP
+          {{- with .Values.probes.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.probes.livenessProbe }}
           livenessProbe:
-            tcpSocket:
-              port: http
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.probes.readinessProbe }}
           readinessProbe:
-            tcpSocket:
-              port: http
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
-           {{- toYaml .Values.volumeMounts | nindent 12 }}            
+            {{- toYaml .Values.volumeMounts | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}           
+            {{- toYaml .Values.securityContext | nindent 12 }}
       volumes:
         - name: mautic-data
           {{- if .Values.persistence.enabled }}
@@ -81,17 +102,16 @@ spec:
             claimName: {{ .Values.persistence.existingClaim | default (include "mautic.fullname" .) }}
           {{- else }}
           emptyDir: {}
-          {{ end }}
-
+          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-    {{- with .Values.affinity }}
+      {{- with .Values.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
-    {{- end }}
-    {{- with .Values.tolerations }}
+      {{- end }}
+      {{- with .Values.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
-    {{- end }}
+      {{- end }}

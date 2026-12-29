@@ -1,0 +1,19 @@
+{{- if .Values.backendPolicy.enabled }}
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: {{ include "mautic.fullname" . }}
+  labels:
+    {{- include "mautic.labels" . | nindent 4 }}
+spec:
+  default:
+    timeoutSec: {{ .Values.backendPolicy.timeoutSec | default 180 }}
+    {{- if and .Values.backendPolicy.iap .Values.backendPolicy.iap.enabled }}
+    iap:
+      enabled: true
+    {{- end }}
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ include "mautic.fullname" . }}
+{{- end }}
