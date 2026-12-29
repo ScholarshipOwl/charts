@@ -81,14 +81,20 @@ spec:
           startupProbe:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.probes.livenessProbe }}
           livenessProbe:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.probes.readinessProbe }}
+            {{- if .Values.probes.livenessProbe }}
+            {{- toYaml .Values.probes.livenessProbe | nindent 12 }}
+            {{- else }}
+            tcpSocket:
+              port: http
+            {{- end }}
           readinessProbe:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
+            {{- if .Values.probes.readinessProbe }}
+            {{- toYaml .Values.probes.readinessProbe | nindent 12 }}
+            {{- else }}
+            tcpSocket:
+              port: http
+            {{- end }}
           volumeMounts:
             {{- toYaml .Values.volumeMounts | nindent 12 }}
           resources:

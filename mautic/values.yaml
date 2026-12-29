@@ -91,12 +91,9 @@ persistence:
 
 probes:
   startupProbe: {}
-  livenessProbe:
-    tcpSocket:
-      port: http
-  readinessProbe:
-    tcpSocket:
-      port: http
+  # Defaults to tcpSocket on port http when left empty.
+  livenessProbe: {}
+  readinessProbe: {}
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
